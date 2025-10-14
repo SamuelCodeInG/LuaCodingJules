@@ -4,6 +4,13 @@
 package.path = package.path .. ';./src/ReplicatedStorage/Modules/?.lua'
 
 -- Mock Roblox instance types
+_G.Enum = {
+    AnimationPriority = {
+        Idle = 1,
+        Movement = 2,
+        Action = 3,
+    }
+}
 local Instance = {
     new = function(className)
         local obj = {

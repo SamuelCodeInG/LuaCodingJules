@@ -1,21 +1,28 @@
 --[[
   AbilityUI.client.lua
-  This script creates and manages the simple UI for ability cooldowns.
+  This script creates and manages the UI for ability cooldowns.
+  OPTIMIZATIONS:
+  - Uses TweenService for smooth, animated cooldown indicators.
+  - Listens to a BindableEvent for instant updates from the combat script.
 ]]
 
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Wait for the CooldownEvent to be created by CombatClient
+local CooldownEvent = playerGui:WaitForChild("CooldownEvent")
 
 -- Create the ScreenGui
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "AbilityUI"
-screenGui.Parent = player:WaitForChild("PlayerGui")
+screenGui.Parent = playerGui
 
--- Create a container for the ability frames
+-- Main container for ability frames
 local mainFrame = Instance.new("Frame")
 mainFrame.Size = UDim2.new(0.4, 0, 0.1, 0)
 mainFrame.Position = UDim2.new(0.3, 0, 0.85, 0)
-mainFrame.BackgroundColor3 = Color3.new(1, 1, 1)
 mainFrame.BackgroundTransparency = 1
 mainFrame.Parent = screenGui
 
@@ -29,10 +36,10 @@ abilityContainer.Parent = mainFrame
 
 -- Ability data
 local abilities = {
-    {Name = "Ability1", Key = "1", Cooldown = 5},
-    {Name = "Ability2", Key = "2", Cooldown = 8},
-    {Name = "Ability3", Key = "3", Cooldown = 12},
-    {Name = "Ability4", Key = "4", Cooldown = 20},
+    {Name = "Ability1", Key = "1"},
+    {Name = "Ability2", Key = "2"},
+    {Name = "Ability3", Key = "3"},
+    {Name = "Ability4", Key = "4"},
 }
 
 -- Create UI elements for each ability
@@ -47,53 +54,44 @@ for i, abilityInfo in ipairs(abilities) do
     abilityFrame.Parent = mainFrame
 
     local keyLabel = Instance.new("TextLabel")
-    keyLabel.Size = UDim2.new(1, 0, 0.5, 0)
-    keyLabel.Position = UDim2.new(0, 0, 0, 0)
+    keyLabel.Size = UDim2.new(1, 0, 1, 0)
     keyLabel.Text = abilityInfo.Key
     keyLabel.TextColor3 = Color3.new(1, 1, 1)
     keyLabel.Font = Enum.Font.SourceSansBold
-    keyLabel.TextSize = 24
-    keyLabel.BackgroundColor3 = Color3.new(1,1,1)
+    keyLabel.TextSize = 28
     keyLabel.BackgroundTransparency = 1
     keyLabel.Parent = abilityFrame
 
-    local cooldownLabel = Instance.new("TextLabel")
-    cooldownLabel.Name = "CooldownLabel"
-    cooldownLabel.Size = UDim2.new(1, 0, 1, 0)
-    cooldownLabel.Position = UDim2.new(0, 0, 0, 0)
-    cooldownLabel.Text = ""
-    cooldownLabel.TextColor3 = Color3.new(1, 1, 1)
-    cooldownLabel.Font = Enum.Font.SourceSansBold
-    cooldownLabel.TextSize = 30
-    cooldownLabel.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-    cooldownLabel.BackgroundTransparency = 0.5
-    cooldownLabel.Visible = false
-    cooldownLabel.Parent = abilityFrame
+    -- OPTIMIZATION: Use a frame for the cooldown overlay
+    local cooldownOverlay = Instance.new("Frame")
+    cooldownOverlay.Name = "CooldownOverlay"
+    cooldownOverlay.Size = UDim2.new(1, 0, 1, 0)
+    cooldownOverlay.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    cooldownOverlay.BackgroundTransparency = 0.6
+    cooldownOverlay.Visible = false
+    cooldownOverlay.Parent = abilityFrame
 end
 
--- Dummy function to trigger cooldown display (replace with actual event)
-local function startCooldown(abilityName, duration)
+-- Function to trigger the smooth cooldown animation
+local function startCooldownAnimation(abilityName, duration)
     local abilityFrame = mainFrame:FindFirstChild(abilityName)
     if not abilityFrame then return end
 
-    local cooldownLabel = abilityFrame.CooldownLabel
-    cooldownLabel.Visible = true
+    local cooldownOverlay = abilityFrame.CooldownOverlay
+    cooldownOverlay.Visible = true
+    cooldownOverlay.Size = UDim2.new(1, 0, 1, 0) -- Reset size
 
-    for i = duration, 0, -1 do
-        cooldownLabel.Text = tostring(i)
-        wait(1)
-    end
+    -- Tween the overlay's size from full to empty
+    local tweenInfo = TweenInfo.new(duration, Enum.EasingStyle.Linear)
+    local tween = TweenService:Create(cooldownOverlay, tweenInfo, {Size = UDim2.new(1, 0, 0, 0)})
+    tween:Play()
 
-    cooldownLabel.Visible = false
+    tween.Completed:Connect(function()
+        cooldownOverlay.Visible = false
+    end)
 end
 
--- Example of how to trigger the cooldown UI
--- In a real scenario, you would call this from your CombatClient
--- after a successful ability use.
--- For demonstration:
--- wait(3)
--- startCooldown("Ability1", 5)
--- wait(5)
--- startCooldown("Ability3", 12)
+-- Listen for the cooldown event from the combat script
+CooldownEvent.Event:Connect(startCooldownAnimation)
 
-print("AbilityUI loaded.")
+print("AbilityUI loaded and optimized.")

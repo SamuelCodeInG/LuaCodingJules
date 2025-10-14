@@ -1,16 +1,16 @@
 --[[
   CombatClient.client.lua
-  This script handles all client-side combat logic, including:
-  - Capturing player input (M1, abilities).
-  - Managing the M1 combo sequence.
-  - Communicating with the server to request attacks.
-  - Orienting the player to face the camera's direction during attacks.
+  This script handles all client-side combat logic.
+  OPTIMIZATIONS:
+  - Non-blocking attacks for fluid combos.
+  - Heartbeat-based combo reset for precision.
+  - BindableEvent for instant UI updates.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
-local ContextActionService = game:GetService("ContextActionService")
+local RunService = game:GetService("RunService")
 
 -- Local player and character variables
 local player = Players.LocalPlayer
@@ -21,12 +21,17 @@ local humanoid = character:WaitForChild("Humanoid")
 local AnimationManager = require(ReplicatedStorage.Modules.AnimationManager)
 local CombatRemotes = require(ReplicatedStorage.Remotes.CombatRemotes)
 
+-- Create a BindableEvent for UI communication
+local CooldownEvent = Instance.new("BindableEvent")
+CooldownEvent.Name = "CooldownEvent"
+CooldownEvent.Parent = player:WaitForChild("PlayerGui")
+
 -- Combat State
 local comboCount = 0
 local lastAttackTime = 0
-local comboResetTime = 1 -- Time in seconds to reset the combo
-local isAttacking = false
-local attackCooldown = 0.3 -- Cooldown between M1 attacks
+local comboResetTime = 0.8 -- OPTIMIZATION: Reduced combo reset time for a faster feel
+local clientDebounce = false -- OPTIMIZATION: Non-blocking debounce
+local attackCooldown = 0.3
 
 -- Ability Cooldowns (in seconds)
 local abilityCooldowns = {
@@ -42,28 +47,31 @@ local lastAbilityUse = {
   ["Ability4"] = 0,
 }
 
--- Preload animations for smooth playback
+-- Preload animations
 AnimationManager:PreloadAnimations(character)
+
+-- OPTIMIZATION: Heartbeat-based combo reset for precision
+RunService.Heartbeat:Connect(function()
+    if comboCount > 0 and tick() - lastAttackTime > comboResetTime then
+        comboCount = 0
+    end
+end)
 
 -- Function to handle the M1 combo
 local function onM1Attack()
-  if isAttacking or not humanoid or humanoid:GetState() == Enum.HumanoidStateType.Dead then
+  if clientDebounce or not humanoid or humanoid:GetState() == Enum.HumanoidStateType.Dead then
     return
   end
 
   local now = tick()
-  if now - lastAttackTime < attackCooldown then
-    return -- Enforce delay between clicks
-  end
 
   -- Reset combo if too much time has passed
   if now - lastAttackTime > comboResetTime then
     comboCount = 0
   end
 
-  isAttacking = true
-  comboCount = (comboCount % 5) + 1 -- Cycle through 1 to 5
   lastAttackTime = now
+  comboCount = (comboCount % 5) + 1
 
   -- Orient player towards camera direction
   local camera = workspace.CurrentCamera
@@ -74,49 +82,49 @@ local function onM1Attack()
     rootPart.CFrame = CFrame.new(rootPart.Position, targetPosition)
   end
 
-  -- Fire remote to server to validate the attack
+  -- Fire remote to server
   CombatRemotes.M1Attack:FireServer(comboCount)
 
-  -- Play animation locally for responsiveness
-  local animTrack = AnimationManager:PlayAnimation(character, "Hit" .. comboCount)
+  -- Play animation locally
+  local animTrack = AnimationManager:PlayAnimation(character, "Hit" .. comboCount, 0.05)
 
-  -- Wait for the animation to finish before allowing another attack
-  if animTrack then
-    animTrack.Ended:Wait()
-  end
-
-  isAttacking = false
+  -- OPTIMIZATION: Non-blocking debounce
+  clientDebounce = true
+  task.delay(attackCooldown, function()
+      clientDebounce = false
+  end)
 end
 
 -- Function to handle ability usage
 local function onUseAbility(abilityKey)
-  if isAttacking or not humanoid or humanoid:GetState() == Enum.HumanoidStateType.Dead then
+  if clientDebounce or not humanoid or humanoid:GetState() == Enum.HumanoidStateType.Dead then
     return
   end
 
   local now = tick()
   local abilityName = "Ability" .. string.sub(abilityKey, -1)
 
-  -- Check cooldown
   if now - (lastAbilityUse[abilityName] or 0) < abilityCooldowns[abilityName] then
     print(abilityName .. " is on cooldown.")
     return
   end
 
   lastAbilityUse[abilityName] = now
-  isAttacking = true
 
   -- Fire remote to server
   CombatRemotes.UseAbility:FireServer(abilityName)
 
   -- Play animation locally
-  local animTrack = AnimationManager:PlayAnimation(character, abilityName)
+  AnimationManager:PlayAnimation(character, abilityName, 0.1)
 
-  if animTrack then
-    animTrack.Ended:Wait()
-  end
+  -- Fire event for UI to update
+  CooldownEvent:Fire(abilityName, abilityCooldowns[abilityName])
 
-  isAttacking = false
+  -- OPTIMIZATION: Non-blocking debounce
+  clientDebounce = true
+  task.delay(0.5, function() -- A generic ability cooldown
+      clientDebounce = false
+  end)
 end
 
 -- Input handling
@@ -138,7 +146,7 @@ end)
 
 -- Handle animations for other players
 CombatRemotes.PlayAnimation.OnClientEvent:Connect(function(targetPlayer, animationName)
-    if targetPlayer ~= player then -- Only play for other players
+    if targetPlayer ~= player then
         local targetCharacter = targetPlayer.Character
         if targetCharacter then
             AnimationManager:PlayAnimation(targetCharacter, animationName)
@@ -146,4 +154,4 @@ CombatRemotes.PlayAnimation.OnClientEvent:Connect(function(targetPlayer, animati
     end
 end)
 
-print("CombatClient loaded.")
+print("CombatClient loaded and optimized.")

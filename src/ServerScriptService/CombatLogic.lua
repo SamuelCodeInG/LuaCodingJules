@@ -1,7 +1,7 @@
 --[[
   CombatLogic.lua
   This module contains the pure, testable logic for the combat system.
-  It is decoupled from the Roblox API, making it easy to test in isolation.
+  OPTIMIZATION: Added hitDebounce check to findValidTargets.
 ]]
 
 local CombatLogic = {}
@@ -35,11 +35,14 @@ function CombatLogic.isAbilityOnCooldown(playerCooldowns, userId, abilityName, c
     return (currentTime - lastUseTime) < cooldown
 end
 
--- Returns a list of valid targets within a hitbox
-function CombatLogic.findValidTargets(players, attackerPlayer, hitboxOrigin)
+-- Returns a list of valid targets within a hitbox, respecting the debounce table.
+function CombatLogic.findValidTargets(players, attackerPlayer, hitboxOrigin, hitDebounce)
     local validTargets = {}
+    local attackerDebounce = hitDebounce and hitDebounce[attackerPlayer]
+
     for _, otherPlayer in ipairs(players) do
-        if otherPlayer ~= attackerPlayer then
+        -- Check if the player is not the attacker and has not already been hit by this attack
+        if otherPlayer ~= attackerPlayer and (not attackerDebounce or not attackerDebounce[otherPlayer]) then
             local otherCharacter = otherPlayer.Character
             local otherHumanoid = otherCharacter and otherCharacter:FindFirstChildOfClass("Humanoid")
             local otherRootPart = otherCharacter and otherCharacter:FindFirstChild("HumanoidRootPart")
