@@ -24,11 +24,15 @@ local CombatRemotes = {
 
   -- Server -> Client: Replicates animation to other clients
   PlayAnimation = Instance.new("RemoteEvent", remotesFolder),
+
+  -- Client -> Server: Player selects a character
+  SelectCharacter = Instance.new("RemoteEvent", remotesFolder),
 }
 
 -- Set names for easier debugging
 CombatRemotes.M1Attack.Name = "M1Attack"
 CombatRemotes.UseAbility.Name = "UseAbility"
 CombatRemotes.PlayAnimation.Name = "PlayAnimation"
+CombatRemotes.SelectCharacter.Name = "SelectCharacter"
 
 return CombatRemotes
