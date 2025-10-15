@@ -1,5 +1,8 @@
 -- tests/test_combat_logic.lua
 
+-- Load the mock environment
+require("tests.test_bootstrap")
+
 -- Adjust package path to find project modules
 package.path = package.path .. ';./src/ServerScriptService/?.lua;./tests/?.lua'
 

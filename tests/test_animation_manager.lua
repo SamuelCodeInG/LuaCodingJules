@@ -1,45 +1,10 @@
 -- tests/test_animation_manager.lua
 
+-- Load the mock environment
+require("tests.test_bootstrap")
+
 -- Adjust package path to find project modules
 package.path = package.path .. ';./src/ReplicatedStorage/Modules/?.lua'
-
--- Mock Roblox instance types
-_G.Enum = {
-    AnimationPriority = {
-        Idle = 1,
-        Movement = 2,
-        Action = 3,
-    }
-}
-local Instance = {
-    new = function(className)
-        local obj = {
-            ClassName = className,
-            Name = "",
-            AnimationId = "",
-            Parent = nil,
-            Children = {},
-            FindFirstChild = function(self, name)
-                for _, child in ipairs(self.Children) do
-                    if child.Name == name then
-                        return child
-                    end
-                end
-                return nil
-            end,
-            FindFirstChildOfClass = function(self, className)
-                for _, child in ipairs(self.Children) do
-                    if child.ClassName == className then
-                        return child
-                    end
-                end
-                return nil
-            end,
-            Destroy = function() end,
-        }
-        return obj
-    end
-}
 
 -- Busted test suite
 describe("AnimationManager", function()
@@ -49,23 +14,43 @@ describe("AnimationManager", function()
     -- Setup before each test
     setup(function()
         AnimationManager = require("AnimationManager")
-        _G.Instance = Instance -- Make the mock Instance global for the module to use
 
         -- Create a mock character with a Humanoid and Animator
-        character = Instance.new("Model")
+        character = _G.Instance.new("Model")
         character.Name = "Character"
+        character.Children = {}
 
-        local humanoid = Instance.new("Humanoid")
+        local humanoid = _G.Instance.new("Humanoid")
         humanoid.Name = "Humanoid"
         humanoid.Parent = character
+        humanoid.Children = {}
         table.insert(character.Children, humanoid)
 
-        local animator = Instance.new("Animator")
+        local animator = _G.Instance.new("Animator")
         animator.Name = "Animator"
         animator.Parent = humanoid
         table.insert(humanoid.Children, animator)
 
+        character.FindFirstChildOfClass = function(self, className)
+            for _, child in ipairs(self.Children) do
+                if child.ClassName == className then
+                    return child
+                end
+            end
+            return nil
+        end
+
+        humanoid.FindFirstChildOfClass = function(self, className)
+            for _, child in ipairs(self.Children) do
+                if child.ClassName == className then
+                    return child
+                end
+            end
+            return nil
+        end
+
         function animator:LoadAnimation(animation)
+            animation.Destroy = function() end
             return {
                 Play = function() end,
                 Stop = function() end,

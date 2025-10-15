@@ -1,6 +1,7 @@
 --[[
   CombatClient.client.lua
   This script handles all client-side combat logic.
+  POLISH: Refactored to use the centralized Settings module.
 ]]
 
 script.Disabled = true
@@ -17,6 +18,7 @@ local function InitializeCombat()
 
     local AnimationManager = require(ReplicatedStorage.Modules.AnimationManager)
     local CombatRemotes = require(ReplicatedStorage.Remotes.CombatRemotes)
+    local Settings = require(ReplicatedStorage.Modules.Settings)
 
     local CooldownEvent = Instance.new("BindableEvent")
     CooldownEvent.Name = "CooldownEvent"
@@ -33,12 +35,7 @@ local function InitializeCombat()
         ["Ability4"] = 0,
     }
 
-    local ABILITY_COOLDOWNS = {
-        ["Ability1"] = 5,
-        ["Ability2"] = 8,
-        ["Ability3"] = 12,
-        ["Ability4"] = 20,
-    }
+    local ABILITY_COOLDOWNS = Settings.Combat.ABILITY_COOLDOWNS
 
     -- Heartbeat-based combo reset
     RunService.Heartbeat:Connect(function()
@@ -68,7 +65,7 @@ local function InitializeCombat()
         end
 
         CombatRemotes.M1Attack:FireServer(comboCount)
-        AnimationManager:PlayAnimation(character, "Hit" .. comboCount, 0.05)
+        AnimationManager:PlayAnimation(character, "Hit" .. comboCount)
 
         clientDebounce = true
         task.delay(0.3, function() clientDebounce = false end)
@@ -89,7 +86,7 @@ local function InitializeCombat()
         lastAbilityUse[abilityName] = now
 
         CombatRemotes.UseAbility:FireServer(abilityName)
-        AnimationManager:PlayAnimation(character, abilityName, 0.1)
+        AnimationManager:PlayAnimation(character, abilityName)
         CooldownEvent:Fire(abilityName, ABILITY_COOLDOWNS[abilityName])
 
         clientDebounce = true

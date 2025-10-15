@@ -1,26 +1,16 @@
 --[[
   CombatLogic.lua
   This module contains the pure, testable logic for the combat system.
-  OPTIMIZATION: Added hitDebounce check to findValidTargets.
+  POLISH: Refactored to use the centralized Settings module.
 ]]
 
-local CombatLogic = {}
+local Settings = require(game:GetService("ReplicatedStorage").Modules.Settings)
 
--- Configuration
-CombatLogic.HITBOX_RADIUS = 5
-CombatLogic.M1_DAMAGE = 10
-CombatLogic.ABILITY_DAMAGE = {
-  ["Ability1"] = 20,
-  ["Ability2"] = 25,
-  ["Ability3"] = 30,
-  ["Ability4"] = 40,
-}
-CombatLogic.ABILITY_COOLDOWNS = {
-  ["Ability1"] = 5,
-  ["Ability2"] = 8,
-  ["Ability3"] = 12,
-  ["Ability4"] = 20,
-}
+local CombatLogic = {}
+CombatLogic.HITBOX_RADIUS = Settings.Combat.HITBOX_RADIUS
+CombatLogic.M1_DAMAGE = Settings.Combat.M1_DAMAGE
+CombatLogic.ABILITY_DAMAGE = Settings.Combat.ABILITY_DAMAGE
+CombatLogic.ABILITY_COOLDOWNS = Settings.Combat.ABILITY_COOLDOWNS
 
 -- Checks if an ability is on cooldown
 function CombatLogic.isAbilityOnCooldown(playerCooldowns, userId, abilityName, currentTime)
